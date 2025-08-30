@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>📚 جدولي الذكي</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: 'Tahoma', sans-serif;
+      background: linear-gradient(135deg, #4facfe, #00f2fe);
+      text-align: center;
+      padding: 15px;
+      direction: rtl;
+      color: #fff;
+      margin: 0;
+    }
+
+    .app-container {
+      background: rgba(0,0,0,0.5);
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+      max-width: 100%;
+      margin: auto;
+    }
+
+    h1 span { color: #FFD700; }
+
+    button {
+      background: #FFD700;
+      border: none;
+      padding: 12px 0;
+      margin: 8px 0;
+      font-size: 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: 0.3s;
+      width: 90%;
+    }
+
+    button:hover { background: #FFA500; }
+
+    input {
+      padding: 12px;
+      margin: 5px 0;
+      border-radius: 10px;
+      border: none;
+      width: 90%;
+      font-size: 16px;
+    }
+
+    #tasks p {
+      background: rgba(255,255,255,0.1);
+      padding: 12px;
+      border-radius: 10px;
+      margin: 5px 0;
+      font-size: 16px;
+      text-align: right;
+    }
+
+    .panel-button {
+      display: block;
+      margin: 10px auto;
+      width: 90%;
+      font-size: 16px;
+    }
+
+    @media (min-width: 500px) {
+      .app-container {
+        max-width: 400px;
+      }
+    }
+  </style>
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.30.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.30.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <h1>📚 مرحبًا بكم في <span>جدولي الذكي</span></h1>
+
+    <!-- شاشة الدخول -->
+    <div id="login">
+      <h2>تسجيل الدخول</h2>
+      <button onclick="loginAsStudent()">👨‍🎓 أنا تلميذ</button>
+      <button onclick="showTeacherLogin()">👨‍🏫 أنا أستاذ</button>
+      <div id="teacher-login" style="display:none;">
+        <input type="password" id="teacherPassword" placeholder="كلمة مرور الأستاذ">
+        <button onclick="loginAsTeacher()">دخول</button>
+      </div>
+    </div>
+
+    <!-- لوحة التلميذ -->
+    <div id="student-panel" style="display:none;">
+      <h2>📖 لوحة التلميذ</h2>
+      <button class="panel-button" onclick="loadTasks()">📖 عرض الواجبات</button>
+      <button class="panel-button" onclick="alert('📅 سيتم إضافة جدول الحصص لاحقًا')">📅 عرض الجدول</button>
+      <div id="tasks"></div>
+    </div>
+
+    <!-- لوحة الأستاذ -->
+    <div id="teacher-panel" style="display:none;">
+      <h2>✏️ لوحة الأستاذ</h2>
+      <input type="text" id="taskTitle" placeholder="عنوان الواجب">
+      <input type="date" id="taskDate">
+      <button class="panel-button" onclick="addTask()">➕ إضافة واجب</button>
+      <button class="panel-button" onclick="loadTasks(true)">📖 عرض الواجبات</button>
+      <button class="panel-button" onclick="alert('📝 سيتم إضافة إدارة الجدول لاحقًا')">📝 إدارة الجدول</button>
+      <div id="tasks-teacher"></div>
+    </div>
+  </div>
+
+  <script>
+    // Firebase config
+    const firebaseConfig = {
+      projectId: "mourad-9b3a1",
+      storageBucket: "mourad-9b3a1.firebasestorage.app",
+      apiKey: "AIzaSyCqpsgqRL_-RKzuhKoq_xbO4DE_yN3uVZU",
+      appId: "1:769089108679:android:bee756b5c28e6881e41ce2",
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const TEACHER_PASSWORD = "200908";
+
+    function showTeacherLogin() {
+      document.getElementById("teacher-login").style.display = "block";
+    }
+
+    function loginAsStudent() {
+      document.getElementById("login").style.display = "none";
+      document.getElementById("student-panel").style.display = "block";
+      loadTasks();
+    }
+
+    function loginAsTeacher() {
+      let pass = document.getElementById("teacherPassword").value;
+      if(pass === TEACHER_PASSWORD){
+        document.getElementById("login").style.display = "none";
+        document.getElementById("teacher-panel").style.display = "block";
+        loadTasks(true);
+      } else {
+        alert("❌ كلمة المرور غير صحيحة");
+      }
+    }
+
+    function addTask() {
+      let title = document.getElementById("taskTitle").value;
+      let date = document.getElementById("taskDate").value;
+
+      if(title && date){
+        db.collection("tasks").add({
+          title: title,
+          date: date,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).then(()=>{
+          alert("✅ تم إضافة الواجب!");
+          document.getElementById("taskTitle").value = "";
+          document.getElementById("taskDate").value = "";
+          loadTasks(true);
+        });
+      } else {
+        alert("⚠️ يرجى إدخال العنوان والتاريخ");
+      }
+    }
+
+    function loadTasks(isTeacher=false){
+      db.collection("tasks").orderBy("createdAt","desc").get().then(snapshot=>{
+        let html = "";
+        snapshot.forEach(doc=>{
+          let task = doc.data();
+          html += `<p>📖 <b>${task.title}</b> - 📅 ${task.date}</p>`;
+        });
+        if(isTeacher){
+          document.getElementById("tasks-teacher").innerHTML = html;
+        } else {
+          document.getElementById("tasks").innerHTML = html;
+        }
+      });
+    }
+  </script>
+</body>
+</html>
